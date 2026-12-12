@@ -24,11 +24,47 @@ Port 8000 đã được sử dụng? Khởi chạy với port khác: `API_PORT=8
 
 Dừng API: `docker compose down`.
 
+### Build lại sau khi sửa code
+
+Image chứa code tại thời điểm build, nên container đang chạy không tự nhận code mới. Sau mỗi lần sửa code:
+
+```bash
+docker compose up --build -d                        # build lại image và thay container cũ
+docker compose build --no-cache && docker compose up -d   # nếu vẫn thấy code cũ: build lại không dùng cache
+docker compose logs -f                              # xem log
+```
+
+Thư mục `./assets` được mount vào container (chỉ đọc), nên đổi ảnh không cần build lại, chỉ cần
+`docker compose restart`.
+
+## Chạy không cần Docker (phát triển)
+
+Cần cài [uv](https://docs.astral.sh/uv/). Python 3.12 được uv tự cài nếu máy chưa có.
+
+```bash
+cp .env.example .env                       # ASSET_DIR=./assets
+uv run uvicorn app.main:app --reload       # http://localhost:8000, tự tải lại khi sửa code
+```
+
+Dừng bằng `Ctrl+C`. Không chạy cùng lúc với container Docker trên cổng 8000; dùng `--port 8001` nếu cần.
+
+## Chạy test và kiểm tra code
+
+```bash
+uv run --group dev pytest
+uv run --group dev ruff check .
+uv run --group dev ruff format --check .
+```
+
+Test dùng thư viện ảnh nhỏ được tạo tạm, không cần `./assets`. Các test với thư viện thật sẽ tự chạy khi
+`./assets/manifest.json` tồn tại.
+
 ## Các Endpoint
 
 | Endpoint                                             | Chức năng                                                                     |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `GET /api/assets?cursor=&limit=&project=&status=&q=` | Trả về một trang assets, sắp xếp mới nhất trước, kèm `next_cursor` và `total` |
+| `GET /api/assets/{asset_id}`                         | Trả về một asset theo id, cùng trường như item danh sách (404 nếu không có)   |
 | `GET /api/products/{asset_id}/frames`                | Trả về 36 frame của chế độ xem 360° của một asset                             |
 | `GET /api/jobs`                                      | Danh sách mọi job service đang giữ, mới nhất trước, kèm `label`               |
 | `POST /api/jobs`                                     | Khởi tạo một job chạy lâu được mô phỏng (khoảng 60 giây)                      |
