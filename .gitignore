@@ -225,3 +225,5 @@ __marimo__/
 .streamlit/secrets.toml
 # Image library (downloaded separately)
 assets/
+
+.DS_Store
