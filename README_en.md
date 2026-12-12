@@ -27,6 +27,7 @@ Stop it: `docker compose down`.
 | Endpoint                                             | What it does                                                     |
 | ---------------------------------------------------- | ---------------------------------------------------------------- |
 | `GET /api/assets?cursor=&limit=&project=&status=&q=` | One page of assets, newest first, with `next_cursor` and `total` |
+| `GET /api/assets/{asset_id}`                         | One asset by id, same fields as a list item (404 if unknown)     |
 | `GET /api/products/{asset_id}/frames`                | The 36 frames of an asset's 360° view                            |
 | `GET /api/jobs`                                      | All jobs the service keeps, newest first, with their `label`     |
 | `POST /api/jobs`                                     | Starts a simulated long-running job (about 60 s)                 |

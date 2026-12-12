@@ -168,6 +168,39 @@ def test_public_base_url_makes_urls_absolute(settings: Settings) -> None:
     assert item["url"] == f"https://api.example.com/img/assets/{item['id']}.png"
 
 
+def test_get_one_asset_matches_list_item(client: TestClient) -> None:
+    listed = client.get("/api/assets", params={"limit": 3}).json()["items"]
+    for item in listed:
+        r = client.get(f"/api/assets/{item['id']}")
+        assert r.status_code == 200
+        assert r.headers["cache-control"] == "no-store"
+        assert r.json() == item
+
+
+def test_get_asset_outside_first_page(client: TestClient) -> None:
+    asset = _library(client).assets[-1]
+    body = client.get(f"/api/assets/{asset.id}").json()
+    assert set(body) == FIELDS
+    assert body["id"] == asset.id
+    assert body["name"] == asset.name
+
+
+@pytest.mark.parametrize("asset_id", ["ast_99999", "1", "nope"])
+def test_unknown_asset_is_404(client: TestClient, asset_id: str) -> None:
+    r = client.get(f"/api/assets/{asset_id}")
+    assert r.status_code == 404
+    assert r.json() == {"error": {"code": "not_found", "message": f"Asset {asset_id} not found."}}
+    assert r.headers["cache-control"] == "no-store"
+
+
+def test_public_base_url_makes_asset_url_absolute(settings: Settings) -> None:
+    app = create_app(settings.model_copy(update={"public_base_url": "https://api.example.com"}))
+    with TestClient(app) as client:
+        asset_id = _library(client).assets[0].id
+        body = client.get(f"/api/assets/{asset_id}").json()
+    assert body["url"] == f"https://api.example.com/img/assets/{asset_id}.png"
+
+
 @pytest.mark.skipif(not HAS_REAL_LIBRARY, reason="real image library not extracted")
 def test_walk_real_library() -> None:
     settings = Settings(_env_file=None, asset_dir=REAL_LIBRARY)  # type: ignore[call-arg]
