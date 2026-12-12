@@ -22,6 +22,42 @@ Port 8000 already in use? Start with another port: `API_PORT=8001 docker compose
 
 Stop it: `docker compose down`.
 
+### Rebuild after a code change
+
+The image holds the code from build time, so a running container does not pick up new code. After every
+code change:
+
+```bash
+docker compose up --build -d                        # rebuild the image and replace the old container
+docker compose build --no-cache && docker compose up -d   # still old code? rebuild without the cache
+docker compose logs -f                              # follow the logs
+```
+
+`./assets` is mounted read-only into the container, so changing images needs no rebuild, only
+`docker compose restart`.
+
+## Run without Docker (development)
+
+You need [uv](https://docs.astral.sh/uv/). uv installs Python 3.12 if it is missing.
+
+```bash
+cp .env.example .env                       # ASSET_DIR=./assets
+uv run uvicorn app.main:app --reload       # http://localhost:8000, reloads on code changes
+```
+
+Stop it with `Ctrl+C`. Do not run it next to the Docker container on port 8000; add `--port 8001` if needed.
+
+## Tests and checks
+
+```bash
+uv run --group dev pytest
+uv run --group dev ruff check .
+uv run --group dev ruff format --check .
+```
+
+Tests build a small temporary image library and do not need `./assets`. The tests against the real
+library run on their own when `./assets/manifest.json` exists.
+
 ## Endpoints
 
 | Endpoint                                             | What it does                                                     |
