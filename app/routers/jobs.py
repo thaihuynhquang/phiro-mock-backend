@@ -9,7 +9,13 @@ from fastapi.responses import StreamingResponse
 
 from app.errors import ApiError, error_example
 from app.jobs import Job, JobManager, JobNotCancellable, JobNotFound
-from app.schemas import JobCreatedResponse, JobCreateRequest, JobResponse
+from app.schemas import (
+    JobCreatedResponse,
+    JobCreateRequest,
+    JobListResponse,
+    JobResponse,
+    JobSummary,
+)
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -57,10 +63,25 @@ async def start_job(
 ) -> JobCreatedResponse:
     """Start a job and return its ID.
 
-    FastAPI validates the optional body. The service does not keep the label.
+    FastAPI validates the optional body. The service keeps the label with the job.
     """
-    job = jobs.create()
+    job = jobs.create(label=body.label if body else None)
     return JobCreatedResponse(job_id=job.id)
+
+
+@router.get(
+    "",
+    response_model=JobListResponse,
+    summary="List jobs",
+    description=(
+        "List all jobs that the service keeps, newest first, with their `label`. "
+        "The list has the same jobs as `GET /api/jobs/{job_id}`: the service removes "
+        "finished jobs after `JOB_TTL_SECONDS`."
+    ),
+)
+async def list_jobs(jobs: JobManagerDep) -> JobListResponse:
+    """Return all jobs, newest first."""
+    return JobListResponse(items=[JobSummary.from_job(job) for job in jobs.list()])
 
 
 @router.get(

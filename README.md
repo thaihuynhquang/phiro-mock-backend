@@ -30,6 +30,7 @@ Dừng API: `docker compose down`.
 | ---------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `GET /api/assets?cursor=&limit=&project=&status=&q=` | Trả về một trang assets, sắp xếp mới nhất trước, kèm `next_cursor` và `total` |
 | `GET /api/products/{asset_id}/frames`                | Trả về 36 frame của chế độ xem 360° của một asset                             |
+| `GET /api/jobs`                                      | Danh sách mọi job service đang giữ, mới nhất trước, kèm `label`               |
 | `POST /api/jobs`                                     | Khởi tạo một job chạy lâu được mô phỏng (khoảng 60 giây)                      |
 | `GET /api/jobs/{job_id}`                             | Lấy trạng thái và tiến độ của một job                                         |
 | `POST /api/jobs/{job_id}/cancel`                     | Hủy một job đang chờ hoặc đang chạy                                           |
