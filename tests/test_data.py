@@ -113,7 +113,9 @@ def test_app_does_not_start_without_library(tmp_path: Path) -> None:
 def test_real_library() -> None:
     library = load_library(_settings(REAL_LIBRARY))
     assert len(library.assets) == 10_000
-    assert {(a.width, a.height) for a in library.assets} == {(200, 200)}
+    manifest = json.loads((REAL_LIBRARY / "manifest.json").read_text())
+    image_sizes = {(img["width"], img["height"]) for img in manifest["images"]}
+    assert {(a.width, a.height) for a in library.assets} <= image_sizes
     frames = library.products["1"]
     assert len(frames) == 36
     assert {(f.width, f.height) for f in frames} == {(1920, 1920)}

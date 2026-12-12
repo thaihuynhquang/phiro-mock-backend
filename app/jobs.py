@@ -63,6 +63,7 @@ class Job:
 
     This object does not change. The manager makes a new snapshot for each change.
     `progress` is an integer from 0 to 100. `error` is always `None`, because jobs do not fail.
+    `label` is the optional name that the client gave when it started the job.
     """
 
     id: str
@@ -70,6 +71,7 @@ class Job:
     progress: int
     created_at: datetime
     error: str | None = None
+    label: str | None = None
 
 
 class JobManager:
@@ -102,10 +104,11 @@ class JobManager:
         # Number of open watchers for each job. The purge does not remove a watched job.
         self._watchers: dict[str, int] = {}
 
-    def create(self) -> Job:
+    def create(self, label: str | None = None) -> Job:
         """Start a new job and return its first snapshot.
 
         The new job is `queued` with progress 0. Call this method from a running event loop.
+        `label` is an optional name for the job. The manager keeps it with the job.
         The method also removes old finished jobs first.
         """
         self.purge()
@@ -115,6 +118,7 @@ class JobManager:
             status=JobStatus.queued,
             progress=0,
             created_at=datetime.fromtimestamp(now, UTC),
+            label=label,
         )
         self._jobs[job.id] = job
 
@@ -137,6 +141,14 @@ class JobManager:
             return self._jobs[job_id]
         except KeyError:
             raise JobNotFound(job_id) from None
+
+    def list(self) -> list[Job]:
+        """Return the current snapshots of all jobs, newest first.
+
+        The method removes old finished jobs first, so the list has the same jobs as `get`.
+        """
+        self.purge()
+        return list(reversed(self._jobs.values()))
 
     def cancel(self, job_id: str) -> Job:
         """Cancel a job and return its new snapshot.

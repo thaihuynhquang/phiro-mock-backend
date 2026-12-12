@@ -116,6 +116,62 @@ async def test_post_rejects_a_label_longer_than_100_characters(
     assert r.headers["cache-control"] == "no-store"
 
 
+async def test_list_is_empty_without_jobs(client: httpx.AsyncClient) -> None:
+    """A GET on the collection with no jobs returns 200 with an empty list."""
+    r = await client.get("/api/jobs")
+    assert r.status_code == 200
+    assert r.json() == {"items": []}
+    assert r.headers["cache-control"] == "no-store"
+
+
+async def test_list_shows_jobs_newest_first_with_their_label(
+    client: httpx.AsyncClient,
+) -> None:
+    """The list gives every job, newest first. Each item is the job body plus its `label`."""
+    first = (await client.post("/api/jobs", json={"label": "Export sofa"})).json()["job_id"]
+    second = (await client.post("/api/jobs")).json()["job_id"]
+
+    r = await client.get("/api/jobs")
+    assert r.status_code == 200
+    items = r.json()["items"]
+    assert [item["job_id"] for item in items] == [second, first]
+    assert [item["label"] for item in items] == [None, "Export sofa"]
+    for item in items:
+        body = await read_job(client, item["job_id"])
+        assert {k: v for k, v in item.items() if k != "label"} == body
+
+
+async def test_list_shows_the_current_status_of_each_job(
+    client: httpx.AsyncClient, clock: FakeClock, tmp_path: Path
+) -> None:
+    """The list shows a cancelled job as `cancelled` and a finished job as `done`."""
+    job_seconds = make_settings(tmp_path).effective_job_duration_seconds
+    done_id = (await client.post("/api/jobs")).json()["job_id"]
+    cancelled_id = (await client.post("/api/jobs")).json()["job_id"]
+    assert (await client.post(f"/api/jobs/{cancelled_id}/cancel")).status_code == 200
+
+    await clock.advance(job_seconds * 2)
+    items = {i["job_id"]: i for i in (await client.get("/api/jobs")).json()["items"]}
+    assert (items[done_id]["status"], items[done_id]["progress"]) == ("done", 100)
+    assert items[cancelled_id]["status"] == "cancelled"
+
+
+async def test_list_drops_jobs_that_the_ttl_purge_removed(tmp_path: Path, clock: FakeClock) -> None:
+    """After `JOB_TTL_SECONDS`, a finished job is not in the list, like `GET` by ID."""
+    settings = Settings(asset_dir=tmp_path / "assets", job_time_scale=TIME_SCALE, job_ttl_seconds=5)
+    api = create_app(settings, clock=clock)
+    try:
+        transport = httpx.ASGITransport(app=api)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+            job_id = (await c.post("/api/jobs")).json()["job_id"]
+            assert (await c.post(f"/api/jobs/{job_id}/cancel")).status_code == 200
+            await clock.advance(5)
+            assert (await c.get("/api/jobs")).json() == {"items": []}
+            assert (await c.get(f"/api/jobs/{job_id}")).status_code == 404
+    finally:
+        await api.state.jobs.aclose()
+
+
 async def test_get_shows_a_new_job_as_queued(client: httpx.AsyncClient) -> None:
     """A GET immediately after the POST shows the job as `queued` with progress 0.
 

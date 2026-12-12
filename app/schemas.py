@@ -78,6 +78,49 @@ class JobResponse(BaseModel):
         )
 
 
+class JobSummary(JobResponse):
+    """One job in the response of `GET /api/jobs`. It adds the `label` of the job."""
+
+    label: str | None = Field(
+        None, description="The optional `label` of `POST /api/jobs`, or `null`."
+    )
+
+    @classmethod
+    def from_job(cls, job: Job) -> "JobSummary":
+        """Make the list item from a job snapshot."""
+        return cls(
+            job_id=job.id,
+            status=job.status,
+            progress=job.progress,
+            created_at=job.created_at,
+            error=job.error,
+            label=job.label,
+        )
+
+
+class JobListResponse(BaseModel):
+    """Response of `GET /api/jobs`. It gives all jobs that the service keeps, newest first."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "items": [
+                    {
+                        "job_id": "job_3f9a1c2b7d4e",
+                        "status": "running",
+                        "progress": 42,
+                        "created_at": "2026-03-14T08:21:00Z",
+                        "error": None,
+                        "label": "Nightly report",
+                    }
+                ]
+            }
+        }
+    )
+
+    items: list[JobSummary]
+
+
 AssetStatus = Literal["draft", "review", "approved", "archived"]
 
 ASSET_EXAMPLE = {
